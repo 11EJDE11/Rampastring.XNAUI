@@ -201,13 +201,24 @@ public class XNAMultiColumnListBox : XNAPanel
 
     /// <summary>
     /// Controls whether the highlighted background of the selected item should
-    /// be drawn under the scrollbar area.
+    /// be drawn under the scrollbar area. The scrollbar belongs to the last column.
+    /// If this is set before any columns are added, it applies to the columns added later.
     /// </summary>
     public bool DrawSelectionUnderScrollbar
     {
-        get => listBoxes[listBoxes.Count - 1].DrawSelectionUnderScrollbar;
-        set => listBoxes[listBoxes.Count - 1].DrawSelectionUnderScrollbar = value;
+        get => listBoxes.Count > 0
+            ? listBoxes[listBoxes.Count - 1].DrawSelectionUnderScrollbar
+            : _drawSelectionUnderScrollbar.GetValueOrDefault();
+        set
+        {
+            _drawSelectionUnderScrollbar = value;
+
+            if (listBoxes.Count > 0)
+                listBoxes[listBoxes.Count - 1].DrawSelectionUnderScrollbar = value;
+        }
     }
+
+    private bool? _drawSelectionUnderScrollbar;
 
     protected override void ParseControlINIAttribute(IniFile iniFile, string key, string value)
     {
@@ -368,6 +379,9 @@ public class XNAMultiColumnListBox : XNAPanel
         listBox.AllowKeyboardInput = AllowKeyboardInput;
         listBox.AllowRightClickUnselect = AllowRightClickUnselect;
         listBox.RightClick += ListBox_RightClick;
+
+        if (_drawSelectionUnderScrollbar.HasValue)
+            listBox.DrawSelectionUnderScrollbar = _drawSelectionUnderScrollbar.Value;
 
         AddChild(listBox);
         AddChild(header);
