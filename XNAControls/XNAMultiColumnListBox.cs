@@ -3,6 +3,7 @@ using Rampastring.Tools;
 using Rampastring.XNAUI.FontManagement;
 using System;
 using System.Collections.Generic;
+using System.Globalization;
 using System.Linq;
 
 namespace Rampastring.XNAUI.XNAControls;
@@ -263,25 +264,58 @@ public class XNAMultiColumnListBox : XNAPanel
             AddColumn(parts[0], width);
         }
 
-        // Usage: ListBoxYAttribute:<AttrName>=<value>
-        // Allows setting list box attributes
-        if (key.StartsWith("ListBox", StringComparison.InvariantCulture) && key.Length > "ListBoxYAttribute:".Length)
+        if (TryParseListBoxAttributeKey(key, out int listBoxId, out string attrName))
         {
-            int listBoxId = Conversions.IntFromString(key.Substring("ListBox".Length, 1), -1);
-            if (listBoxId == -1)
-                return;
+            if (listBoxId < listBoxes.Count)
+                listBoxes[listBoxId].ParseINIAttribute(iniFile, attrName, value);
 
-            if (listBoxId >= listBoxes.Count)
-                return;
-
-            if (key.Substring("ListBoxY".Length, ":Attribute".Length) != ":Attribute")
-                return;
-
-            string attrName = key.Substring("ListBoxYAttribute:".Length);
-            listBoxes[listBoxId].ParseINIAttribute(iniFile, attrName, value);
+            return;
         }
 
         base.ParseControlINIAttribute(iniFile, key, value);
+    }
+
+    /// <summary>
+    /// Parses a key that sets an attribute of the list box of a column.
+    /// The format is ListBox{index}Attribute:{AttrName}, for example ListBox0Attribute:FontIndex.
+    /// ListBox{index}:Attribute{AttrName} is also accepted, because older versions only
+    /// accepted that format.
+    /// </summary>
+    private static bool TryParseListBoxAttributeKey(string key, out int listBoxId, out string attrName)
+    {
+        const string listBoxKeyStart = "ListBox";
+        const string attributeKeyPart = "Attribute:";
+        const string legacyAttributeKeyPart = ":Attribute";
+
+        listBoxId = -1;
+        attrName = null;
+
+        if (!key.StartsWith(listBoxKeyStart, StringComparison.InvariantCulture))
+            return false;
+
+        int indexEnd = listBoxKeyStart.Length;
+        while (indexEnd < key.Length && char.IsDigit(key[indexEnd]))
+            indexEnd++;
+
+        if (indexEnd == listBoxKeyStart.Length)
+            return false;
+
+        if (!int.TryParse(key.Substring(listBoxKeyStart.Length, indexEnd - listBoxKeyStart.Length),
+            NumberStyles.None, CultureInfo.InvariantCulture, out listBoxId))
+        {
+            return false;
+        }
+
+        string rest = key.Substring(indexEnd);
+
+        if (rest.StartsWith(attributeKeyPart, StringComparison.InvariantCulture))
+            attrName = rest.Substring(attributeKeyPart.Length);
+        else if (rest.StartsWith(legacyAttributeKeyPart, StringComparison.InvariantCulture))
+            attrName = rest.Substring(legacyAttributeKeyPart.Length);
+        else
+            return false;
+
+        return attrName.Length > 0;
     }
 
     /// <summary>
